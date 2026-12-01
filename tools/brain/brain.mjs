@@ -18,6 +18,8 @@
 //   claudeDir    / BRAIN_CLAUDE_DIR   Claude Code config folder    default ~/.claude
 //   model        / BRAIN_MODEL        model for summaries          default haiku
 //   summaryCmd   / BRAIN_SUMMARY_CMD  replace `claude -p` with your own command (prompt on stdin, summary on stdout)
+//   exclude      / BRAIN_EXCLUDE      folders whose sessions are never summarised (array; env: path-delimiter list)
+//   catchupMax   / BRAIN_CATCHUP_MAX  at most this many idle transcripts summarised per catch-up run (default 10)
 //   BRAIN_NO_BACKGROUND=1  session-start does not spawn the catch-up worker (tests)
 //   BRAIN_CONFIG           path to another config file
 
@@ -45,6 +47,9 @@ const QUEUE_DIR = path.join(STATE_DIR, 'queue');
 const LOG_FILE = path.join(STATE_DIR, 'brain.log');
 const SUMMARY_MODEL = setting('BRAIN_MODEL', 'model', 'haiku');
 const SUMMARY_CMD = setting('BRAIN_SUMMARY_CMD', 'summaryCmd', '');
+const EXCLUDE = (process.env.BRAIN_EXCLUDE ? process.env.BRAIN_EXCLUDE.split(path.delimiter) : CONFIG.exclude || [])
+  .filter(Boolean).map((f) => path.resolve(expand(f)));
+const CATCHUP_MAX = Number(setting('BRAIN_CATCHUP_MAX', 'catchupMax', 10)) || 10;
 const MAX_TRANSCRIPT_CHARS = 90_000;
 const GOTCHAS_FILE = path.join(VAULT, 'Topics', 'Gotchas.md');
 const RULES_FILE = path.join(VAULT, 'Inbox', 'Rule proposals.md');
@@ -63,6 +68,11 @@ const write = (f, s) => { mkdirp(path.dirname(f)); fs.writeFileSync(touch(f), s,
 const norm = (f) => path.resolve(f).replace(/\\/g, '/').replace(/\/$/, '');
 const cmp = (f) => (CASE_INSENSITIVE_FS ? norm(f).toLowerCase() : norm(f));
 const inside = (child, parent) => cmp(child) === cmp(parent) || cmp(child).startsWith(`${cmp(parent)}/`);
+// Paths written into files that may be committed elsewhere use ~ instead of the home folder (no user name).
+const tilde = (f) => (inside(f, HOME) ? `~${norm(f).slice(norm(HOME).length)}` : norm(f));
+// Confidential folders (e.g. client work): no project notes, no summaries, nothing in the vault.
+const isExcluded = (cwd) => !!cwd && EXCLUDE.some((e) => inside(cwd, e));
+const lineCount = (file) => read(file).split('\n').length;
 const pad = (n) => String(n).padStart(2, '0');
 const day = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hm = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -176,14 +186,20 @@ function ensureProjectClaudeMd(cls) {
   if (cls.level !== 3 || !cls.areaDir) return false;
   const file = p(cls.root, 'CLAUDE.md');
   if (exists(file) || !exists(cls.root)) return false;
+  // A repo with a remote is usually a clone of someone else's project: never add files to it.
+  if (exists(p(cls.root, '.git'))) {
+    const r = spawnSync('git', ['-C', cls.root, 'remote'], { encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0 || r.stdout.trim()) return false;
+  }
+  // Only ~-relative paths: this file may be committed and published with the project.
   fs.writeFileSync(file, [
     `# ${cls.project}`, '',
     '<!-- Context level 3 (project). Inherits, in order: ~/.claude/CLAUDE.md (L0 global) ->',
-    `     ${norm(DEV)}/CLAUDE.md (L1 workspace) -> ${norm(DEV)}/${cls.areaDir}/CLAUDE.md (L2 area: ${cls.area}). -->`, '',
+    `     ${tilde(DEV)}/CLAUDE.md (L1 workspace) -> ${tilde(DEV)}/${cls.areaDir}/CLAUDE.md (L2 area: ${cls.area}). -->`, '',
     '## What this is', '- TODO: one or two sentences on the goal of this project.', '',
     '## Stack & commands', '- TODO: language, framework, how to run, test and build.', '',
     '## Project rules', '- TODO: conventions that only apply here (they override the area rules where they conflict).', '',
-    '## Brain', `- Project note: ${norm(projectNote(cls))}`, '',
+    '## Brain', `- Project note: ${tilde(projectNote(cls))}`, '',
   ].join('\n'), 'utf8');
   return true;
 }
@@ -398,8 +414,11 @@ function runSummarizer(input) {
   if (SUMMARY_CMD) return spawnSync(SUMMARY_CMD, { ...opts, shell: true });
   const args = ['-p', '--model', SUMMARY_MODEL, '--no-session-persistence', '--tools', ''];
   let r = spawnSync('claude', args, opts);
-  // npm-installed Claude Code on Windows is a .cmd shim that needs a shell.
-  if (r.error?.code === 'ENOENT' && process.platform === 'win32') r = spawnSync('claude', args, { ...opts, shell: true });
+  // npm-installed Claude Code on Windows is a .cmd shim that needs a shell. A shell drops empty arguments, so the
+  // empty tool list is passed as a quoted "" there.
+  if (r.error?.code === 'ENOENT' && process.platform === 'win32') {
+    r = spawnSync('claude', args.map((a) => (a === '' ? '""' : a)), { ...opts, shell: true });
+  }
   return r;
 }
 
@@ -445,16 +464,20 @@ const activeGotchas = (max = 10) => sectionLines(read(GOTCHAS_FILE), 'Active').f
 function processJob(job) {
   const { session_id: id, transcript_path: transcript, cwd, event, reason } = job;
   if (!id || !transcript || !exists(transcript)) { log(`skip job: no transcript for ${id}`); return; }
+  const markDone = (lines) => withLock(() => {
+    const s = loadState(); s.sessions ??= {}; s.sessions[id] = { ...s.sessions[id], processedLines: lines }; saveState(s);
+  });
+  if (isExcluded(cwd)) { markDone(lineCount(transcript)); log(`skip ${id}: folder is excluded`); return; }
   const prev = loadState().sessions?.[id] || {};
-  const { text, title: aiTitle, lineCount } = extractTranscript(transcript, prev.processedLines || 0);
+  const { text, title: aiTitle, lineCount: lines } = extractTranscript(transcript, prev.processedLines || 0);
   if (text.replace(/\[tool[^\]]*\]/g, '').trim().length < 300) {
-    withLock(() => { const s = loadState(); s.sessions ??= {}; s.sessions[id] = { ...s.sessions[id], processedLines: lineCount }; saveState(s); });
+    markDone(lines);
     log(`skip ${id}: too little new content`);
     return;
   }
   const label = event === 'PreCompact' ? `before compact (${reason || 'auto'})`
     : event === 'Backfill' ? 'imported later' : `session end (${reason || 'exit'})`;
-  recordSummary(id, { cwd, text, label, aiTitle, started: prev.started || firstTimestamp(transcript), processedLines: lineCount });
+  recordSummary(id, { cwd, text, label, aiTitle, started: prev.started || firstTimestamp(transcript), processedLines: lines });
 }
 
 // Writes or extends the session note for one summarised chunk and links it into the vault.
@@ -465,6 +488,8 @@ function recordSummary(id, { cwd, text, label, aiTitle, started: startedTs, proc
     const state = loadState();
     state.sessions ??= {};
     state.projects ??= {};
+    // Another worker (a parallel catch-up or capture) may have summarised the same lines meanwhile.
+    if ((state.sessions[id]?.processedLines || 0) >= processedLines) { log(`skip ${id}: already summarised`); return; }
     const s = { ...(state.sessions[id] || {}) };
     const now = new Date();
     const projFile = ensureProjectNote(cls);
@@ -514,11 +539,19 @@ function cmdSessionStart() {
   const cwd = input.cwd || process.cwd();
   const cls = classify(cwd);
   const notes = [];
+  const excluded = isExcluded(cwd);
   let scaffolded = false;
+  let firstRun = false;
+  if (excluded) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart',
+      additionalContext: 'Brain: this folder is excluded (brain.config.json "exclude"). Nothing from this session is summarised or written to the vault; do not copy its content into the vault either.' } }));
+    return;
+  }
   try {
     withLock(() => {
       const state = loadState();
       state.sessions ??= {};
+      firstRun = !state.catchupSince;
       const s = state.sessions[input.session_id] || {};
       s.started ??= new Date().toISOString();
       s.project = cls.project;
@@ -557,6 +590,7 @@ function cmdSessionStart() {
   if (gotchas.length) ctx.push(`Known gotchas (from ${norm(GOTCHAS_FILE)}), mind them before risky steps:`, ...gotchas);
   const pendingRules = (read(RULES_FILE).match(/^- \[ \] (?!~~)/gm) || []).length;
   if (pendingRules) ctx.push(`${pendingRules} rule proposals wait in ${norm(RULES_FILE)}. Mention this once at the end of your first answer; apply them only after the user approves.`);
+  if (firstRun) ctx.push(`First run of the brain hooks: transcripts that existed before today are marked as done and are not imported. Tell the user once; to import an old session on purpose: node ${tilde(SELF)} backfill <transcript.jsonl>.`);
   if (input.source === 'compact') ctx.push('This session was just compacted; the part summary is being written to the session note in the background.');
   if (notes.length) ctx.push('Recent sessions in this project:', ...notes);
   if (scaffolded) ctx.push(`New project: ${cls.root}/CLAUDE.md was created from the template (level L3, inherits from ${cls.area}). Fill in the TODOs with the user once the goal is clear.`);
@@ -568,7 +602,7 @@ function cmdSessionStart() {
 
 function cmdCapture() {
   const input = readStdin();
-  if (!input.session_id || !input.transcript_path) return;
+  if (!input.session_id || !input.transcript_path || isExcluded(input.cwd)) return;
   const job = {
     session_id: input.session_id, transcript_path: input.transcript_path, cwd: input.cwd,
     event: input.hook_event_name, reason: input.trigger || input.reason, queued: new Date().toISOString(),
@@ -605,26 +639,51 @@ function cmdBackfill(transcript, cwd) {
   processJob({ session_id: id, transcript_path: transcript, cwd: cwd || transcriptCwd(transcript), event: 'Backfill', reason: 'manual' });
 }
 
+// Safety net for sessions whose SessionEnd hook never fired. Rules that keep it cheap and idempotent:
+// - First run: every transcript that is already idle is marked as done (no silent import of your whole history;
+//   use `backfill` on purpose for old sessions). Only content written after that point is caught up.
+// - At most CATCHUP_MAX transcripts per run; the rest follow at the next session start.
+// - One catch-up at a time (lock folder), and recordSummary re-checks the cursor inside the vault lock.
 function cmdCatchup(minIdleMin = 30, skipId = '') {
   if (!exists(PROJECTS_DIR)) return;
-  const state = loadState();
-  const files = [];
-  for (const slug of fs.readdirSync(PROJECTS_DIR)) {
-    const dir = p(PROJECTS_DIR, slug);
-    if (!fs.statSync(dir).isDirectory()) continue;
-    for (const f of fs.readdirSync(dir)) {
-      if (!f.endsWith('.jsonl')) continue;
-      const file = p(dir, f);
-      const id = f.replace(/\.jsonl$/, '');
-      const stat = fs.statSync(file);
-      if (id === skipId || Date.now() - stat.mtimeMs < minIdleMin * 60_000) continue;
-      const seen = state.sessions?.[id];
-      if (seen && (seen.processedLines || 0) >= read(file).split('\n').length - 1) continue;
-      files.push({ file, mtime: stat.mtimeMs });
-    }
+  mkdirp(STATE_DIR);
+  const lock = p(STATE_DIR, 'catchup.lock');
+  try { fs.mkdirSync(lock); } catch {
+    try { if (Date.now() - fs.statSync(lock).mtimeMs < 3_600_000) return; fs.rmdirSync(lock); fs.mkdirSync(lock); } catch { return; }
   }
-  for (const { file } of files.sort((a, b) => a.mtime - b.mtime)) {
-    try { cmdBackfill(file); } catch (e) { log(`catchup error ${file}: ${e.message}`); }
+  try {
+    const idle = [];
+    for (const slug of fs.readdirSync(PROJECTS_DIR)) {
+      const dir = p(PROJECTS_DIR, slug);
+      if (!fs.statSync(dir).isDirectory()) continue;
+      for (const f of fs.readdirSync(dir)) {
+        if (!f.endsWith('.jsonl')) continue;
+        const file = p(dir, f);
+        const id = f.replace(/\.jsonl$/, '');
+        const stat = fs.statSync(file);
+        if (id === skipId || Date.now() - stat.mtimeMs < minIdleMin * 60_000) continue;
+        idle.push({ file, id, mtime: stat.mtimeMs });
+      }
+    }
+    if (!loadState().catchupSince) {
+      withLock(() => {
+        const s = loadState();
+        s.sessions ??= {};
+        for (const { file, id } of idle) s.sessions[id] = { ...s.sessions[id], processedLines: Math.max(s.sessions[id]?.processedLines || 0, lineCount(file)) };
+        s.catchupSince = new Date().toISOString();
+        saveState(s);
+      });
+      log(`catchup: first run, ${idle.length} existing transcripts marked as done`);
+      return;
+    }
+    const state = loadState();
+    const todo = idle.filter(({ file, id }) => (state.sessions?.[id]?.processedLines || 0) < lineCount(file) - 1)
+      .sort((a, b) => a.mtime - b.mtime).slice(0, CATCHUP_MAX);
+    for (const { file } of todo) {
+      try { cmdBackfill(file); } catch (e) { log(`catchup error ${file}: ${e.message}`); }
+    }
+  } finally {
+    try { fs.rmdirSync(lock); } catch {}
   }
 }
 

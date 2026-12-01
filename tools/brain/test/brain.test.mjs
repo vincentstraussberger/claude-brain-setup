@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -82,6 +82,87 @@ test('paths can come from a config file instead of environment variables', () =>
   const r = run(['session-start'], JSON.stringify({ session_id: 's1', cwd: dev }), { BRAIN_CONFIG: cfg, BRAIN_VAULT: '' });
   assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, new RegExp(`Brain \\(Obsidian vault\\): ${other.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
   assert.ok(fs.existsSync(path.join(other, 'Projects', 'Workspace.md')));
+});
+
+test('the CLAUDE.md scaffold contains no absolute home path', () => {
+  const project = path.join(dev, 'lab', 'paths');
+  fs.mkdirSync(project, { recursive: true });
+  run(['session-start'], JSON.stringify({ session_id: 's1', cwd: project }));
+  const text = read(project, 'CLAUDE.md').toLowerCase();
+  assert.ok(!text.includes(os.homedir().replace(/\\/g, '/').toLowerCase()), text);
+  assert.ok(!text.includes(os.homedir().toLowerCase()), text);
+});
+
+test('a cloned repo with a remote gets no CLAUDE.md scaffold', () => {
+  const project = path.join(dev, 'lab', 'clone');
+  fs.mkdirSync(project, { recursive: true });
+  spawnSync('git', ['init', '-q'], { cwd: project });
+  spawnSync('git', ['remote', 'add', 'origin', 'https://example.com/someone/clone.git'], { cwd: project });
+  run(['session-start'], JSON.stringify({ session_id: 's1', cwd: project }));
+  assert.equal(fs.existsSync(path.join(project, 'CLAUDE.md')), false);
+});
+
+test('excluded folders leave no trace in the vault', () => {
+  const secret = path.join(dev, 'client', 'deal');
+  fs.mkdirSync(secret, { recursive: true });
+  const extra = { BRAIN_EXCLUDE: path.join(dev, 'client') };
+  const r = run(['session-start'], JSON.stringify({ session_id: 'x1', cwd: secret }), extra);
+  assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, /excluded/);
+  const t = transcript('x1', secret);
+  run(['capture'], JSON.stringify({ session_id: 'x1', transcript_path: t, cwd: secret, hook_event_name: 'SessionEnd' }), extra);
+  assert.equal(ls(vault, '.brain', 'queue').length, 0, 'no job queued');
+  run(['backfill', t], '', extra);
+  assert.equal(ls(vault, 'Sessions').length, 0);
+  assert.equal(ls(vault, 'Projects').length, 0);
+  assert.equal(fs.existsSync(path.join(secret, 'CLAUDE.md')), false);
+});
+
+// Makes a transcript look idle (last written two hours ago).
+const age = (file) => { const old = new Date(Date.now() - 2 * 3600_000); fs.utimesSync(file, old, old); };
+const appendTurn = (file, text) => {
+  const ts = new Date().toISOString();
+  fs.appendFileSync(file, [
+    { type: 'user', timestamp: ts, message: { content: text } },
+    { type: 'assistant', timestamp: ts, message: { content: [{ type: 'text', text: 'Done, details follow. '.repeat(20) }] } },
+  ].map((l) => JSON.stringify(l)).join('\n') + '\n');
+  age(file);
+};
+
+test('first catch-up marks existing history as done instead of importing it', () => {
+  const project = path.join(dev, 'lab', 'demo');
+  fs.mkdirSync(project, { recursive: true });
+  const a = transcript('old-a', project); age(a);
+  const b = transcript('old-b', project); age(b);
+  assert.equal(run(['catchup', '30']).status, 0);
+  assert.equal(ls(vault, 'Sessions').length, 0, 'old sessions are not summarised');
+  const state = JSON.parse(read(vault, '.brain', 'state.json'));
+  assert.ok(state.catchupSince);
+  assert.ok(state.sessions['old-a'].processedLines > 0);
+
+  appendTurn(a, 'Later, after install: please add a changelog entry for the parser release and explain it.');
+  run(['catchup', '30']);
+  const notes = ls(vault, 'Sessions');
+  assert.equal(notes.length, 1, 'only the new part of a continued session is caught up');
+  run(['catchup', '30']);
+  assert.equal((read(vault, 'Sessions', notes[0]).match(/### Part /g) || []).length, 1, 'a second run adds nothing');
+});
+
+test('catch-up respects catchupMax and parallel runs do not duplicate parts', async () => {
+  const project = path.join(dev, 'lab', 'demo');
+  fs.mkdirSync(project, { recursive: true });
+  const a = transcript('c-a', project); age(a);
+  const b = transcript('c-b', project); age(b);
+  run(['catchup', '30']); // first run: baseline
+  appendTurn(a, 'New work on a: write the migration script for the settings file and test it twice.');
+  appendTurn(b, 'New work on b: document the migration script for the settings file in the README.');
+  run(['catchup', '30'], '', { BRAIN_CATCHUP_MAX: '1' });
+  assert.equal(ls(vault, 'Sessions').length, 1, 'capped at one transcript per run');
+
+  const go = () => new Promise((res) => spawn(process.execPath, [BRAIN, 'catchup', '30'], { env: env(), stdio: 'ignore' }).on('exit', res));
+  await Promise.all([go(), go()]);
+  const notes = ls(vault, 'Sessions');
+  assert.equal(notes.length, 2);
+  for (const n of notes) assert.equal((read(vault, 'Sessions', n).match(/### Part /g) || []).length, 1, n);
 });
 
 test('existing CLAUDE.md is never overwritten', () => {
