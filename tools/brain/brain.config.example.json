@@ -1,0 +1,7 @@
+{
+  "vault": "~/brain",
+  "archive": "~/brain-archive",
+  "devRoot": "~/dev",
+  "claudeDir": "~/.claude",
+  "model": "haiku"
+}

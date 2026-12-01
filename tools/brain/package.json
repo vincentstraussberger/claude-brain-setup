@@ -1,0 +1,19 @@
+{
+  "name": "brain-tools",
+  "version": "1.0.0",
+  "description": "Hooks and local semantic search that connect Claude Code to an Obsidian vault.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "search": "node search.mjs",
+    "sync": "node brain.mjs sync"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1"
+  }
+}
