@@ -1,7 +1,12 @@
 {
   "minFreeGb": 2.5,
   "critFreeGb": 1.5,
-  "heavyApps": ["ChatGPT", "Claude", "Slack", "Teams"],
+  "heavyApps": [
+    "ChatGPT",
+    "Claude",
+    "Slack",
+    "Teams"
+  ],
   "always": [
     {
       "tool": "^(Bash|PowerShell)$",
@@ -21,18 +26,24 @@
     },
     {
       "tool": "^(Bash|PowerShell)$",
-      "command": "\\bgit\\s+push\\b",
-      "why": "git push is off during an operation."
+      "command": "\\bgit(?:\\.exe)?[\"']?(?:\\s+-{1,2}[\\w.-]+(?:=\\S+)?(?:\\s+(?!-)[^\\s;&|]+)?)*\\s+[\"']?push\\b",
+      "why": "git push is off during an operation (also with options before the subcommand, e.g. git -C <dir>)."
     },
     {
       "tool": "^(Bash|PowerShell)$",
-      "command": "\\bgh\\s+(pr\\s+(create|merge)|release|issue\\s+create|repo\\s+create)\\b",
+      "command": "\\bgh(?:\\.exe)?\\s+(pr\\s+(create|merge)|release\\s+(create|upload|edit)|issue\\s+create|repo\\s+(create|edit|delete|rename)|gist\\s+create)\\b",
       "why": "publishing on GitHub is off during an operation."
     },
     {
       "tool": "^(Bash|PowerShell)$",
-      "command": "\\bnpm\\s+publish\\b",
-      "why": "publishing packages is off during an operation."
+      "command": "\\bgh(?:\\.exe)?\\s+api\\b",
+      "and": "((-X|--method)[\\s=]*[\"']?(POST|PUT|PATCH|DELETE)\\b|\\s(-f|--field|--raw-field|--input)(\\s|=))",
+      "why": "write calls to the GitHub API (POST, PUT, PATCH, DELETE or fields) are off during an operation."
+    },
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "\\b(npm|pnpm|yarn|bun|npx)(\\.cmd|\\.exe)?\\b[^;&|\\n]*\\bpublish\\b",
+      "why": "publishing packages is off during an operation (npm, pnpm, yarn, bun)."
     },
     {
       "tool": "^(Bash|PowerShell)$",
@@ -42,7 +53,12 @@
     }
   ],
   "ramGated": [
-    { "tool": "^(Agent|Task)$" },
-    { "tool": "^(Bash|PowerShell)$", "command": "(playwright|chromium|npm\\s+run\\s+dev|docker\\s+(run|compose\\s+up))" }
+    {
+      "tool": "^(Agent|Task)$"
+    },
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "(playwright|chromium|npm\\s+run\\s+dev|docker\\s+(run|compose\\s+up))"
+    }
   ]
 }

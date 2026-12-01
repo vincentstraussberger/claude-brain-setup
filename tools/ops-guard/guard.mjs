@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// PreToolUse hook: hard guardrails for agent operations. Exit 2 blocks the tool call; stderr goes back to Claude.
+// PreToolUse hook: guardrails for agent operations. Exit 2 blocks the tool call; stderr goes back to Claude.
+// The rules match command text, so they catch accidents and common variants; they are not a security boundary.
 // Rules live in rules.json: "always" applies in every session, "ops" only while an operation is active (lock file),
 // "ramGated" calls (new agents, browsers, dev servers) are refused during an operation when free RAM < minFreeGb.
 //

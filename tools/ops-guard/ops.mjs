@@ -77,7 +77,8 @@ const [command = 'status', arg] = process.argv.slice(2);
 
 if (command === 'start') {
   const { gb, procs, sessions } = report();
-  const open = HEAVY_APPS.filter((n) => procs.some((x) => x.name.toLowerCase() === n.toLowerCase()));
+  // Exact, case-sensitive names: the desktop app runs as "Claude", the CLI that runs this operation as "claude".
+  const open = HEAVY_APPS.filter((n) => procs.some((x) => x.name === n));
   console.log('\nPre-flight:');
   console.log(`- RAM: ${level(gb)}${gb < WARN_GB ? ' → free memory before starting agents' : ''}`);
   if (open.length) console.log(`- Close if not needed: ${open.join(', ')}`);

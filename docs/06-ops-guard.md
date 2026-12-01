@@ -1,15 +1,21 @@
-# 6. ops-guard (hard guardrails and RAM control)
+# 6. ops-guard (guardrails in code and RAM control)
 
 Rules in `CLAUDE.md` are instructions; a model can still slip. `tools/ops-guard` turns the most important ones into
 code: a `PreToolUse` hook that sees every matching tool call before it runs and can block it (exit code 2; the reason
 goes back to Claude, which then adapts).
+
+**What it is and is not.** The rules are regular expressions over the tool name and the command text. They catch
+accidents and the common variants (for example `git -C <dir> push`, `pnpm publish`, `gh api -X POST`), and `test.mjs`
+checks each of those. They are **not a security boundary**: a command built at runtime, a script file that pushes, or
+an alias can get past a text match. Keep real protection where it belongs: no push rights where they are not needed,
+branch protection on the remote, separate tokens with narrow scopes.
 
 ## Three rule groups (`rules.json`)
 
 | Group | Active | Example rules shipped |
 |---|---|---|
 | `always` | every session | no `curl`/`Invoke-WebRequest` with a fake browser user agent (a bot-protection workaround) |
-| `ops` | only while an operation is running (`ops.mjs start`) | no sending mail, no posting to chat tools, no `git push`, no GitHub publishing, no `npm publish`, no raw grep over transcripts |
+| `ops` | only while an operation is running (`ops.mjs start`) | no sending mail, no posting to chat tools, no `git push` (also with options in front), no GitHub publishing or API write calls, no `npm`/`pnpm`/`yarn`/`bun publish`, no raw grep over transcripts |
 | `ramGated` | during an operation, when free RAM < `minFreeGb` | no new agents, browsers, dev servers or containers |
 
 Each rule is `tool` (regex on the tool name), optional `command` and `and` (regexes on the shell command) and `why`

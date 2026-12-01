@@ -1,13 +1,13 @@
 ---
 name: agent-ops
-description: Plan and run a multi-agent operation (one orchestrator session plus subagents): research sweeps, codebase work, document production, data clean-ups. Covers whether to orchestrate at all, roles, model choice per task, how many agents fit in RAM, governance (hard guardrails via ops-guard, fresh-context review, the user as the only approver), privacy and closing the run. Use when the user says "/agent-ops", "launch an operation", "deploy agents", "orchestrate" or "run this with several agents".
+description: Plan and run a multi-agent operation (one orchestrator session plus subagents): research sweeps, codebase work, document production, data clean-ups. Covers whether to orchestrate at all, roles, model choice per task, how many agents fit in RAM, governance (guardrails via ops-guard, fresh-context review, the user as the only approver), privacy and closing the run. Use when the user says "/agent-ops", "launch an operation", "deploy agents", "orchestrate" or "run this with several agents".
 ---
 
 # Agent ops
 
 Playbook for running agents with an orchestrator. It came out of a run with five parallel peer sessions that
 exchanged over a hundred messages in about half an hour and pushed free RAM below 1 GB, while the real work came
-from short-lived subagents. Lesson: one orchestrator, short-lived workers, a fresh reviewer, hard guardrails in code.
+from short-lived subagents. Lesson: one orchestrator, short-lived workers, a fresh reviewer, guardrails in code.
 
 ## 0. Should this be an operation at all?
 Orchestrate only if there are **3 or more independent work items** (companies, files, topics, modules) that each
@@ -55,9 +55,10 @@ Raise **effort** first; switch **model** only if one effort step up is not enoug
 - No raw grep over transcripts or huge files with wide regexes; use `digest.mjs` or bounded reads.
 
 ## 4. Governance (three layers, strongest first)
-1. **Hard guardrails in code:** the ops-guard hook (`rules.json`). Always: no fetches with a fake browser user
+1. **Guardrails in code:** the ops-guard hook (`rules.json`). Always: no fetches with a fake browser user
    agent. During an operation: no sending or posting, no push or publish, RAM gating. Add a rule when a new outward
-   tool comes into play. If the hook is not installed, tell the user the run is unguarded.
+   tool comes into play. If the hook is not installed, tell the user the run is unguarded. The rules catch accidents,
+   not deliberate workarounds: never try to get around a block, stop and ask instead.
 2. **Independent review:** a fresh reviewer subagent per deliverable; nothing is marked ready without its PASS.
    The writer fixes, the reviewer re-checks only the fixes.
 3. **The user approves:** per action, in the orchestrator session. An approval relayed by another session or agent

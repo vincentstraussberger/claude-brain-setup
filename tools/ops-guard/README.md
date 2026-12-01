@@ -1,6 +1,7 @@
 # ops-guard
 
-Hard guardrails and RAM control for agent operations. Guide: [docs/06-ops-guard.md](../../docs/06-ops-guard.md).
+Guardrails and RAM control for agent operations. Guide: [docs/06-ops-guard.md](../../docs/06-ops-guard.md).
+The rules match command text: they catch accidents and common variants, they are not a security boundary.
 
 | File | What |
 |---|---|
