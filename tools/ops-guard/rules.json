@@ -1,0 +1,48 @@
+{
+  "minFreeGb": 2.5,
+  "critFreeGb": 1.5,
+  "heavyApps": ["ChatGPT", "Claude", "Slack", "Teams"],
+  "always": [
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "\\b(curl|wget|Invoke-WebRequest|iwr|Invoke-RestMethod|irm)\\b",
+      "and": "(\\s-A\\s|--user-agent|-UserAgent|User-Agent\\s*:|Mozilla/)",
+      "why": "fetching with a fake browser user agent works around a site's bot protection. Mark the fact as unverified instead."
+    }
+  ],
+  "ops": [
+    {
+      "tool": "^mcp__.*([Mm]ail|Outlook).*__(send|reply|forward).*",
+      "why": "sending mail is off during an operation. Create a draft; the human sends."
+    },
+    {
+      "tool": "^mcp__.*(Slack|Teams|Discord).*__(send|post|reply).*",
+      "why": "posting messages is off during an operation. Draft it; the human sends."
+    },
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "\\bgit\\s+push\\b",
+      "why": "git push is off during an operation."
+    },
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "\\bgh\\s+(pr\\s+(create|merge)|release|issue\\s+create|repo\\s+create)\\b",
+      "why": "publishing on GitHub is off during an operation."
+    },
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "\\bnpm\\s+publish\\b",
+      "why": "publishing packages is off during an operation."
+    },
+    {
+      "tool": "^(Bash|PowerShell)$",
+      "command": "\\b(grep|rg|Select-String|findstr)\\b",
+      "and": "\\.claude[\\\\/]+projects",
+      "why": "raw search over Claude transcripts can eat GBs of RAM. Use: node <ops-guard folder>/digest.mjs <transcript.jsonl>"
+    }
+  ],
+  "ramGated": [
+    { "tool": "^(Agent|Task)$" },
+    { "tool": "^(Bash|PowerShell)$", "command": "(playwright|chromium|npm\\s+run\\s+dev|docker\\s+(run|compose\\s+up))" }
+  ]
+}
