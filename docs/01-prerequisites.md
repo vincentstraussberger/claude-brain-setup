@@ -1,7 +1,7 @@
 # 1. Prerequisites
 
-Everything here is free. Windows comes first because the setup was built on Windows 11 (ARM64); macOS and Linux
-notes follow each table. Prefer native builds for your CPU (on ARM64 Windows, x64 tools run under emulation and are
+Everything here is free. Windows comes first; macOS and Linux
+notes follow each table. Prefer native builds for your CPU (on ARM-based Windows, x64 tools run under emulation and are
 slower).
 
 ## What you need

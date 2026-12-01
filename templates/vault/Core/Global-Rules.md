@@ -4,7 +4,7 @@
 
 ## Machine
 - <OS, CPU architecture, RAM>. <Shell>. Prefer native builds for this architecture.
-- <Memory limit, e.g. "16 GB RAM: at most 3 parallel agents, stop dev servers when done">.
+- <Memory limit, e.g. "at most 3 parallel agents, stop dev servers when done">.
 
 ## Where things live
 - New code goes in `<DEV_ROOT>/<area>/<project>`. Never put repos or the vault into a cloud-synced folder.

@@ -41,7 +41,7 @@ The vault gets its own **local** Git repository so every automatic change can be
 | `Templates/` | Obsidian note templates | you |
 | `.brain/` | hook state, queue, lock and log (git-ignored) | `brain.mjs` |
 
-The original setup uses German names for some of these folders; the scripts in this repo use the English names
+You can name these folders in any language; the scripts in this repo use the English names
 above. If you rename a folder, change the matching constant at the top of `tools/brain/brain.mjs`.
 
 ## Note rules that keep the graph useful

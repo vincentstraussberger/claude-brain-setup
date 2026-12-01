@@ -48,7 +48,7 @@ Raise **effort** first; switch **model** only if one effort step up is not enoug
 ## 3. Capacity
 - A Claude Code session needs roughly 0.4 to 0.6 GB; subagents run inside the orchestrator process (API time,
   little extra RAM). A browser for automation adds about 0.7 to 1 GB.
-- Default on a 16 GB laptop: **1 orchestrator + up to 3 parallel subagents + at most 1 browser**.
+- Default on a 16 GB machine (adjust to yours): **1 orchestrator + up to 3 parallel subagents + at most 1 browser**.
 - RAM levels (`node <TOOLS_DIR>/ops-guard/ops.mjs ram --watch` via the Monitor tool; ops-guard enforces the first):
   - **below minFreeGb (WARN):** no new agents, browsers, dev servers or containers.
   - **below critFreeGb (CRITICAL):** close the browser, stop the heaviest idle session, tell the user.

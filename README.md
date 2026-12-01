@@ -5,7 +5,7 @@ A step-by-step guide and the small tools behind it to give **Claude Code a local
 past work is found by meaning with a local search model, and guardrails in code stop common risky tool calls
 before they run (an accident guard, not a security boundary).
 
-Built and used daily on Windows 11 (ARM64); macOS and Linux notes are included. No cloud service besides Claude
+Runs on Windows, macOS and Linux (Windows steps first). No cloud service besides Claude
 itself, no personal data in this repository, everything MIT licensed.
 
 ## What you get

@@ -4,8 +4,8 @@
 note that says "we chose Postgres"). It runs fully offline after a one-time model download; nothing leaves your
 machine.
 
-- Model: `Xenova/multilingual-e5-small` through transformers.js (about 120 MB quantised, works for English, German and
-  many other languages, native on ARM64).
+- Model: `Xenova/multilingual-e5-small` through transformers.js (about 120 MB quantised, multilingual, runs natively on x64
+  and ARM64).
 - Notes are split at headings into chunks of about 1,200 characters; each chunk carries its note title and heading.
 - The index (`.index/`, git-ignored) updates incrementally before every search: only new or changed files are
   embedded, deleted files drop out. A change of model rebuilds it.
@@ -21,7 +21,7 @@ node search.mjs "what did I decide about backups"
 ```
 
 Options: `-n 15` for more hits, `--archive` to search the archive vault, `--all` for both.
-
+On some ARM-based Windows machines the ONNX runtime prints `Error in cpuinfo: Unknown chip model name ...` on stderr.
 On some newer Windows ARM64 chips the ONNX runtime prints `Error in cpuinfo: Unknown chip model name ...` on stderr.
 It is harmless; the search still runs natively.
 
