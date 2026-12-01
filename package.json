@@ -1,0 +1,17 @@
+{
+  "name": "claude-brain-setup",
+  "version": "1.0.0",
+  "description": "Tutorial and tools: a local Obsidian brain for Claude Code (hooks, rule layers, semantic search, guardrails).",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "npm --prefix tools/brain test && node tools/ops-guard/test.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "node scripts/check-setup.mjs",
+    "scan": "node scripts/privacy-scan.mjs"
+  }
+}

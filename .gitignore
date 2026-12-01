@@ -1,0 +1,16 @@
+# Dependencies and generated data
+node_modules/
+tools/brain/.index/
+tools/brain/.models/
+
+# Local configuration and secrets (contain your paths or keys)
+.env
+.env.*
+tools/brain/brain.config.json
+
+# Runtime state
+tools/ops-guard/.ops-active
+*.log
+
+# Your private list of names and terms for scripts/privacy-scan.mjs
+.privacy-denylist*
