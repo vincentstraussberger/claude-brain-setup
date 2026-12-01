@@ -1,0 +1,37 @@
+{
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "cleanupPeriodDays": 365,
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<TOOLS_DIR>/brain/brain.mjs\" session-start", "timeout": 15 }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<TOOLS_DIR>/brain/brain.mjs\" capture", "timeout": 10 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<TOOLS_DIR>/brain/brain.mjs\" capture", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Agent|Task|mcp__.*",
+        "hooks": [
+          { "type": "command", "command": "node \"<TOOLS_DIR>/ops-guard/guard.mjs\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

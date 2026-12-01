@@ -1,0 +1,9 @@
+# Runtime state of the brain hooks (log, queue, lock, state.json)
+.brain/
+# Obsidian per-device files
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/
+# Live links into ~/.claude (auto-memories, skills): not vault content
+Memory/*/
+Skills/*/
