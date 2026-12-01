@@ -5,8 +5,9 @@ outside this repository (54 entries). This file lists the categories checked but
 so the report cannot leak them.
 
 ## Scope
-- Every tracked file in the working tree (71 files before this file was added) and the full Git history (every
-  added and removed line of every commit, all commit messages, all author and committer identities).
+- Every tracked file in the working tree (73 files) and the full Git history (every added and removed line of all
+  12 commits before this update, all commit messages, all author and committer identities). Re-run after the
+  review fixes of the same day; first run: 71 files, 5 commits, same result.
 - Binary files: none in the repository. Images: none.
 
 ## Checks
