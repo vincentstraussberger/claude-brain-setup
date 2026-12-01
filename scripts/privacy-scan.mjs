@@ -60,9 +60,9 @@ const mask = (s) => s.replace(/\S/g, '•');
 // Every denylisted term in an excerpt is masked, so the report itself never leaks a term.
 const maskAll = (line) => deny.reduce((s, d) => s.replace(d.re, (m) => mask(m)), line);
 
-function scanText(where, text, file) {
+function scanText(where, text, file, single = false) {
   text.split(/\r?\n/).forEach((line, i) => {
-    const loc = `${where}:${i + 1}`;
+    const loc = single ? where : `${where}:${i + 1}`;
     for (const r of generic) {
       for (const m of line.matchAll(r.re)) {
         if (r.ok?.(m[0], m)) continue;
@@ -105,7 +105,7 @@ if (withHistory) {
     if (line.startsWith('diff --git') || line.startsWith('--- ') || line.startsWith('+++ ') || line.startsWith('index ')) return;
     const where = file ? `history ${commit} ${file}` : `history ${commit} message`;
     if (file && !/^[+-]/.test(line)) return;
-    scanText(where, file ? line.slice(1) : line, file);
+    scanText(where, file ? line.slice(1) : line, file, true);
   });
   for (const id of identities) {
     const email = (id.match(/<([^>]*)>/) || [])[1] || '';
