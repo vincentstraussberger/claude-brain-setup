@@ -9,7 +9,7 @@ slower).
 | ID | What | Check | Install (Windows, PowerShell) |
 |---|---|---|---|
 | A1 | Claude Code (paid Claude plan or API key) | `claude --version` | `irm https://claude.ai/install.ps1 \| iex` (official installer) |
-| A2 | Node.js 20 or newer (24 LTS recommended) | `node -v` | `winget install OpenJS.NodeJS.LTS` |
+| A2 | Node.js 22 or newer (24 LTS recommended) | `node -v` | `winget install OpenJS.NodeJS.LTS` |
 | A3 | Git | `git --version` | `winget install Git.Git` |
 | A4 | Obsidian | Start menu | `winget install Obsidian.Obsidian` |
 | A5 | VS Code (optional, for editing) | `code --version` | `winget install Microsoft.VisualStudioCode` |

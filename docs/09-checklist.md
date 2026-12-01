@@ -19,7 +19,7 @@ file:
 | ID | What | Check | Guide |
 |---|---|---|---|
 | A1 | Claude Code | `claude --version` | [1](01-prerequisites.md) |
-| A2 | Node.js 20+ | `node -v` | [1](01-prerequisites.md) |
+| A2 | Node.js 22+ | `node -v` | [1](01-prerequisites.md) |
 | A3 | Git | `git --version` | [1](01-prerequisites.md) |
 | B1 | `~/.claude/CLAUDE.md` imports `Core/` notes from the vault | open the file; every `@` path exists | [3](03-rule-layers.md) |
 | B2 | Brain hooks (SessionStart, PreCompact, SessionEnd) | `~/.claude/settings.json` | [4](04-brain-hooks.md) |
