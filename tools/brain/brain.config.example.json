@@ -3,5 +3,9 @@
   "archive": "~/brain-archive",
   "devRoot": "~/dev",
   "claudeDir": "~/.claude",
-  "model": "haiku"
+  "model": "haiku",
+  "catchupMax": 10,
+  "exclude": [
+    "~/dev/client-work"
+  ]
 }

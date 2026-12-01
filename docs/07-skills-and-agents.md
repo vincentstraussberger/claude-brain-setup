@@ -11,9 +11,13 @@
 Install the two templates and replace the placeholders (`<VAULT>`, `<DEV_ROOT>`, `<TOOLS_DIR>`) inside:
 
 ```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
 Copy-Item -Recurse templates\claude\skills\wrap-up   "$HOME\.claude\skills\wrap-up"
 Copy-Item -Recurse templates\claude\skills\agent-ops "$HOME\.claude\skills\agent-ops"
+node scripts/fill-templates.mjs --vault "$HOME/brain" --dev "$HOME/dev"
 ```
+
+Also add `"CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"` under `env` in `~/.claude/settings.json` (see below).
 
 Third-party skills: review the source before installing, prefer official or widely used ones, and install only what
 a task needs. Example: `npx skills add vercel-labs/skills -s find-skills -a claude-code -g`.
@@ -38,8 +42,10 @@ New-Item -ItemType Directory -Force "$HOME\.claude\agents" | Out-Null
 Copy-Item templates\claude\agents\*.md "$HOME\.claude\agents\"
 ```
 
-Agents are picked up after a restart of Claude Code. Defining `Explore` yourself pins the built-in search agent to
-Sonnet, so broad searches do not run on the most expensive model.
+Agents are picked up after a restart of Claude Code. A user-level agent named `Explore` took precedence over the
+built-in search agent in the Claude Code versions this setup was used with, so broad searches ran on Sonnet instead
+of the most expensive model. Behaviour can change between versions: check with `/agents` that your `Explore` is the
+one listed.
 
 **Fresh reviewer pattern:** the agent that wrote something never approves it. A new subagent without chat history
 gets only the deliverable, the brief and the sources, and judges against them. This catches invented facts and

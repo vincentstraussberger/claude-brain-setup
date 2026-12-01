@@ -24,7 +24,8 @@
 
 | Symptom | Check |
 |---|---|
-| No briefing at session start | `~/.claude/settings.json` hook path correct? Run the hook by hand: `echo '{"cwd":"."}' \| node <TOOLS_DIR>/brain/brain.mjs session-start` |
+| No briefing at session start | `npm run check` (hook paths, placeholders). Run the hook by hand from a temp folder, so it creates no project note or scaffold: `cd $env:TEMP; $env:BRAIN_NO_BACKGROUND=1; '{"cwd":"."}' \| node <TOOLS_DIR>/brain/brain.mjs session-start` |
+| A confidential folder shows up in the vault | add it to `exclude` in `brain.config.json`; delete the notes it already produced from `Sessions/` and `Projects/` |
 | No session note after exit | `<VAULT>/.brain/brain.log`; is `claude` on the PATH of hook processes? Try `summaryCmd` with the full path |
 | Session notes in the wrong project | the project is derived from the folder you started in; start Claude Code in the project folder |
 | `Memory/` or `Skills/` empty | run `node brain.mjs sync`; on Windows the vault must be on an NTFS drive for junctions |

@@ -29,8 +29,15 @@ sequenceDiagram
 Details worth knowing:
 - **Recursion guard:** the worker runs `claude -p`, which fires hooks again. It sets `BRAIN_CHILD=1`, and every hook
   entry point exits at once when that is set.
-- **Safety net:** each session start spawns `brain.mjs catchup` in the background. It summarises every transcript
-  that has been idle for 30 minutes and still has unsummarised lines (crashes, closed windows).
+- **Safety net:** each session start spawns `brain.mjs catchup` in the background. It summarises transcripts that
+  have been idle for 30 minutes and still have unsummarised lines (crashes, closed windows), at most `catchupMax`
+  (default 10) per run, one catch-up at a time, and never the same lines twice.
+- **No silent history import:** the very first catch-up only marks the transcripts that already exist as done and
+  imports nothing; the first briefing tells you so. Import an old session on purpose with `backfill`.
+- **Excluded folders:** folders listed under `exclude` in `brain.config.json` (for example client work whose area
+  rules say data stays there) are never summarised, get no project note and no `CLAUDE.md` scaffold.
+- **Scaffolds:** the `CLAUDE.md` created for a new project folder contains only `~`-relative paths, so committing it
+  does not publish your user name. Folders that are Git repos with a remote (clones) are never scaffolded.
 - **Long sessions** get one part per compaction; the note grows instead of splitting.
 - **Secrets:** API-token-shaped strings are replaced with `[REDACTED]` before the transcript reaches the model and
   again before anything is written to the vault.
@@ -45,11 +52,20 @@ Details worth knowing:
    Copy-Item brain.config.example.json brain.config.json
    notepad brain.config.json
    ```
-   If you keep the defaults (`~/brain`, `~/dev`, `~/.claude`) you can skip this file. Environment variables
-   (`BRAIN_VAULT`, `BRAIN_DEV_ROOT`, ...) override it.
-2. Merge the hook entries from `templates/claude/settings.example.json` into `~/.claude/settings.json` and replace
-   `<TOOLS_DIR>` with the real path. Keep your existing settings; only add the `hooks` entries. The `PreToolUse`
-   entry belongs to ops-guard ([step 6](06-ops-guard.md)); leave it out until then.
+   If you keep the defaults (`~/brain`, `~/dev`, `~/.claude`) and want no exclusions you can skip this file.
+   Environment variables (`BRAIN_VAULT`, `BRAIN_DEV_ROOT`, `BRAIN_EXCLUDE`, ...) override it. Put every folder
+   whose sessions must never reach the vault into `exclude`.
+2. Merge into `~/.claude/settings.json` (keep everything you already have):
+   - **now:** `hooks.SessionStart`, `hooks.PreCompact`, `hooks.SessionEnd` from
+     `templates/claude/settings.example.json`;
+   - **step 6:** `hooks.PreToolUse` (ops-guard);
+   - **step 7:** `env.CLAUDE_CODE_SUBAGENT_MODEL`;
+   - **optional:** `cleanupPeriodDays`. Claude Code deletes transcripts older than this many days (30 by default).
+     The example sets 365 so `backfill` can still reach older sessions; that also keeps a year of raw transcripts in
+     `~/.claude/projects/`. Choose the shorter default if you prefer less raw data on disk.
+
+   Then replace the placeholders: `node scripts/fill-templates.mjs --vault <VAULT> --dev <DEV_ROOT>` (it only touches
+   `<VAULT>`, `<DEV_ROOT>` and `<TOOLS_DIR>`, and prints every file it changed).
 3. Run a first sync and look at the result in Obsidian:
    ```powershell
    node <TOOLS_DIR>\brain\brain.mjs sync
@@ -73,7 +89,7 @@ Details worth knowing:
 | `node brain.mjs capture` | hook (PreCompact, SessionEnd) |
 | `node brain.mjs sync` | refresh memory links, skills index, context snapshots, Home |
 | `node brain.mjs backfill <transcript.jsonl> [cwd]` | summarise one existing transcript |
-| `node brain.mjs catchup [minutes]` | summarise every idle transcript with new content |
+| `node brain.mjs catchup [minutes]` | summarise idle transcripts with new content (capped; the first run only sets the baseline) |
 | `npm test` (in `tools/brain`) | tests against a throwaway vault, with a fake model |
 
 ## Platform notes

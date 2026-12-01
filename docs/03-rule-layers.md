@@ -26,8 +26,9 @@ a `Context Map` that shows the inheritance, so you can see all rule sets in one 
 ## Install
 
 ```powershell
-# L0: entry file (replace <VAULT> inside with your vault path, forward slashes)
-Copy-Item templates\claude\CLAUDE.md "$HOME\.claude\CLAUDE.md"   # if you already have one: merge by hand instead
+# L0: entry file (if you already have one: merge by hand instead)
+New-Item -ItemType Directory -Force "$HOME\.claude" | Out-Null
+Copy-Item templates\claude\CLAUDE.md "$HOME\.claude\CLAUDE.md"
 # L1
 Copy-Item templates\layers\L1-workspace.CLAUDE.md "$HOME\dev\CLAUDE.md"
 # L2 per area, e.g.
@@ -35,8 +36,17 @@ New-Item -ItemType Directory -Force "$HOME\dev\sandbox" | Out-Null
 Copy-Item templates\layers\L2-area.CLAUDE.md "$HOME\dev\sandbox\CLAUDE.md"
 ```
 
-Then fill in `Core/Global-Rules.md` and `Core/Me.md` in Obsidian. L3 files appear on their own: the first session in a
-new folder `<DEV_ROOT>/<area>/<project>` gets a scaffold with TODOs that Claude fills in with you.
+Then replace the path placeholders. `~/.claude/CLAUDE.md` and `Core/Global-Rules.md` contain `<VAULT>`,
+`<DEV_ROOT>` and `<TOOLS_DIR>`; one command fills them (and the ones in settings and skills from later steps, run it
+again after those steps):
+
+```powershell
+node scripts/fill-templates.mjs --vault "$HOME/brain" --dev "$HOME/dev"   # add --dry-run to preview
+```
+
+Fill in the `<...>` fields about yourself in `Core/Global-Rules.md` and `Core/Me.md` in Obsidian by hand.
+`npm run check` fails as long as a path placeholder is left. L3 files appear on their own: the first session in a new
+folder `<DEV_ROOT>/<area>/<project>` gets a scaffold with TODOs that Claude fills in with you.
 
 ## What goes where (short example)
 - "Reply in English, never push without my go" → L0, because it holds everywhere.

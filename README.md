@@ -84,7 +84,8 @@ Then follow the guide in order:
 8. [Daily use](docs/08-daily-use.md): habits and troubleshooting
 9. [Checklist](docs/09-checklist.md): what to verify, and instructions if you let Claude do the comparison
 
-`npm run check` (`scripts/check-setup.mjs`) checks your real installation read-only and prints a status per item.
+`npm run check` (`scripts/check-setup.mjs`) checks your real installation read-only, prints a status per item and
+exits non-zero until everything is ok (for example while a path placeholder is still unreplaced).
 
 ## Repository layout
 
@@ -97,7 +98,7 @@ templates/
 tools/
   brain/               brain.mjs (hooks), search.mjs (semantic search), tests
   ops-guard/           guard.mjs (hook), rules.json, ops.mjs, digest.mjs, test.mjs
-scripts/               smoke.mjs, check-setup.mjs, privacy-scan.mjs
+scripts/               fill-templates.mjs, check-setup.mjs, smoke.mjs, privacy-scan.mjs
 PRIVACY.md             what never goes into a repo; why the brain stays local
 SCAN.md                result of the anonymisation scan
 ```

@@ -5,7 +5,7 @@ summaries of every Claude Code session. The setup is designed so that this data 
 
 ## This repository contains no personal data
 It holds only the tutorial, templates with `<placeholders>`, and the scripts. No vault content, no session notes, no
-memories, no transcripts, no paths of a real user. `SCAN.md` records the anonymisation scan run before every commit.
+memories, no transcripts, no paths of a real user. `SCAN.md` records the anonymisation scan run before publishing.
 
 ## What never goes into a repository you publish
 - Your vault or anything generated from it (`Sessions/`, `Memory/`, `Context/`, reports, people notes).
@@ -24,6 +24,14 @@ memories, no transcripts, no paths of a real user. `SCAN.md` records the anonymi
 - Summaries are produced through your own Claude Code login (`claude -p`), the same channel as your sessions. Before
   that, `brain.mjs` replaces token-shaped strings (`sk-...`, `ghp_...` and similar) with `[REDACTED]`, and does it
   again before writing to the vault. This is a safety net, not a guarantee: do not paste secrets into sessions.
+- Confidential areas (client work, anything an area `CLAUDE.md` says must stay in its folder) go into `exclude` in
+  `brain.config.json`. Sessions started there are never summarised and leave no notes in the vault.
+- The first catch-up does not import your existing transcript history; old sessions reach the vault only when you
+  run `backfill` on purpose.
+- Claude Code keeps raw transcripts in `~/.claude/projects/` for `cleanupPeriodDays` (30 by default). A longer value
+  makes backfill possible for longer but also keeps more raw data on disk.
+- `CLAUDE.md` scaffolds that the hook writes into project folders contain only `~`-relative paths, so committing them
+  does not reveal your user name; clones with a remote are never touched.
 
 ## Secrets
 - Secrets live only in git-ignored `.env` files, never in `CLAUDE.md`, skills, notes or commit messages.

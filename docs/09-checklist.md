@@ -27,6 +27,7 @@ file:
 | B4 | Skills `wrap-up`, `agent-ops` | `~/.claude/skills/` | [7](07-skills-and-agents.md) |
 | B5 | Agents `reviewer`, `Explore` | `~/.claude/agents/` | [7](07-skills-and-agents.md) |
 | B6 | `CLAUDE_CODE_SUBAGENT_MODEL` set | `settings.json` → `env` | [7](07-skills-and-agents.md) |
+| B7 | No `<VAULT>`, `<DEV_ROOT>`, `<TOOLS_DIR>` left in settings, `CLAUDE.md`, skills, `Core/Global-Rules.md` | `npm run check`; fix with `node scripts/fill-templates.mjs` | [3](03-rule-layers.md) |
 | C1 | Vault exists | folder `<VAULT>` | [2](02-vault.md) |
 | C2 | Vault outside OneDrive/iCloud/Dropbox | path | [1](01-prerequisites.md) |
 | C3 | `Core/Global-Rules.md`, `Core/Me.md` filled in | open in Obsidian | [3](03-rule-layers.md) |
