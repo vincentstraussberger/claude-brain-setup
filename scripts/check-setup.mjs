@@ -33,7 +33,7 @@ const version = (cmd) => { const r = run(cmd, ['--version']); return r.status ==
 const claudeV = version('claude');
 add('A1', 'Claude Code', claudeV ? 'ok' : 'missing', claudeV);
 const nodeMajor = Number(process.versions.node.split('.')[0]);
-add('A2', 'Node.js >= 20', nodeMajor >= 20 ? 'ok' : 'missing', process.versions.node);
+add('A2', 'Node.js >= 22', nodeMajor >= 22 ? 'ok' : 'missing', process.versions.node);
 const gitV = version('git');
 add('A3', 'Git', gitV ? 'ok' : 'missing', gitV);
 
@@ -46,16 +46,31 @@ add('B1', 'L0 ~/.claude/CLAUDE.md imports vault notes', !l0 ? 'missing' : import
 let settings = {};
 try { settings = JSON.parse(read(CLAUDE, 'settings.json') || '{}'); } catch { settings = null; }
 const hookText = (event) => JSON.stringify(settings?.hooks?.[event] || '');
+// Script paths named in a hook command must exist (catches a pasted entry with the wrong or a placeholder path).
+const scriptPaths = (text, name) => [...text.matchAll(new RegExp(`[^"'\\s]*${name.replace('.', '\\.')}`, 'g'))].map((m) => m[0].replace(/\\\\/g, '\\'));
+const pathsOk = (text, name) => { const ps = scriptPaths(text, name); return ps.length > 0 && ps.every((f) => fs.existsSync(f.replace(/^~(?=$|[\\/])/, HOME))); };
 const brainHooks = ['SessionStart', 'PreCompact', 'SessionEnd'].filter((e) => hookText(e).includes('brain.mjs'));
-add('B2', 'Brain hooks in settings.json', settings === null ? 'partial' : brainHooks.length === 3 ? 'ok' : brainHooks.length ? 'partial' : 'missing',
-  settings === null ? 'settings.json is not valid JSON' : `${brainHooks.join(', ') || 'none'}`);
-add('B3', 'ops-guard PreToolUse hook', hookText('PreToolUse').includes('guard.mjs') ? 'ok' : 'missing');
+const brainOk = brainHooks.length === 3 && brainHooks.every((e) => pathsOk(hookText(e), 'brain.mjs'));
+add('B2', 'Brain hooks in settings.json', settings === null ? 'partial' : brainOk ? 'ok' : brainHooks.length ? 'partial' : 'missing',
+  settings === null ? 'settings.json is not valid JSON'
+    : brainHooks.length === 3 && !brainOk ? `script path not found: ${scriptPaths(hookText('SessionStart'), 'brain.mjs').join(', ')}` : `${brainHooks.join(', ') || 'none'}`);
+const guardText = hookText('PreToolUse');
+add('B3', 'ops-guard PreToolUse hook', !guardText.includes('guard.mjs') ? 'missing' : pathsOk(guardText, 'guard.mjs') ? 'ok' : 'partial',
+  guardText.includes('guard.mjs') && !pathsOk(guardText, 'guard.mjs') ? `script path not found: ${scriptPaths(guardText, 'guard.mjs').join(', ')}` : '');
 const skills = ['wrap-up', 'agent-ops'].filter((s) => exists(CLAUDE, 'skills', s, 'SKILL.md'));
 add('B4', 'Skills wrap-up, agent-ops', skills.length === 2 ? 'ok' : skills.length ? 'partial' : 'missing', skills.join(', '));
 const agents = exists(CLAUDE, 'agents') ? fs.readdirSync(path.join(CLAUDE, 'agents')).filter((f) => f.endsWith('.md')) : [];
 add('B5', 'Agents (reviewer, Explore)', agents.length >= 2 ? 'ok' : agents.length ? 'partial' : 'missing', agents.join(', '));
 const subModel = settings?.env?.CLAUDE_CODE_SUBAGENT_MODEL;
 add('B6', 'Default subagent model set', subModel ? 'ok' : 'missing', subModel || '');
+// Template placeholders that were never replaced make hooks, skills and rules point nowhere.
+const PLACEHOLDER = /<(VAULT|DEV_ROOT|TOOLS_DIR)>/;
+const placeholderFiles = [
+  [CLAUDE, 'settings.json'], [CLAUDE, 'CLAUDE.md'], [CLAUDE, 'skills', 'wrap-up', 'SKILL.md'],
+  [CLAUDE, 'skills', 'agent-ops', 'SKILL.md'], [VAULT, 'Core', 'Global-Rules.md'],
+].filter((parts) => PLACEHOLDER.test(read(...parts))).map((parts) => path.join(...parts).replace(HOME, '~'));
+add('B7', 'No unreplaced <VAULT>/<DEV_ROOT>/<TOOLS_DIR>', placeholderFiles.length ? 'missing' : 'ok',
+  placeholderFiles.length ? `run scripts/fill-templates.mjs; still in: ${placeholderFiles.join(', ')}` : '');
 
 // C. Vault
 add('C1', 'Vault folder', fs.existsSync(VAULT) ? 'ok' : 'missing', VAULT.replace(HOME, '~'));
@@ -93,3 +108,5 @@ if (process.argv.includes('--json')) {
   const missing = rows.filter((r) => r.status !== 'ok').length;
   console.log(`\n${rows.length - missing}/${rows.length} ok`);
 }
+// Non-zero exit when anything is not ok, so `npm run check` fails until the setup is complete.
+process.exitCode = rows.some((r) => r.status !== 'ok') ? 1 : 0;

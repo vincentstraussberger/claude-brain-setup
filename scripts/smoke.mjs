@@ -16,14 +16,12 @@ const vault = path.join(root, 'brain');
 const dev = path.join(root, 'dev');
 const claude = path.join(root, '.claude');
 const tools = path.join(REPO, 'tools');
-const slash = (p) => p.replace(/\\/g, '/');
 let failed = 0;
 
 const step = (name, ok, detail = '') => {
   if (!ok) failed++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
-const fill = (text) => text.replaceAll('<VAULT>', slash(vault)).replaceAll('<DEV_ROOT>', slash(dev)).replaceAll('<TOOLS_DIR>', slash(tools));
 const copy = (from, to) => fs.cpSync(from, to, { recursive: true });
 const env = {
   ...process.env, BRAIN_VAULT: vault, BRAIN_DEV_ROOT: dev, BRAIN_CLAUDE_DIR: claude, BRAIN_NO_BACKGROUND: '1',
@@ -39,29 +37,31 @@ spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: vault });
 spawnSync('git', ['-c', 'user.name=smoke', '-c', 'user.email=smoke@example.com', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: vault });
 spawnSync('git', ['config', 'user.name', 'smoke'], { cwd: vault });
 spawnSync('git', ['config', 'user.email', 'smoke@example.com'], { cwd: vault });
-for (const f of ['Core/Global-Rules.md']) fs.writeFileSync(path.join(vault, f), fill(fs.readFileSync(path.join(vault, f), 'utf8')));
 step('vault skeleton copied', fs.existsSync(path.join(vault, 'Core', 'Me.md')));
 
-// Step 3: rule layers.
+// Step 3: rule layers (copied as is; placeholders are filled below).
 fs.mkdirSync(path.join(dev, 'sandbox', 'demo'), { recursive: true });
 fs.mkdirSync(claude, { recursive: true });
-fs.writeFileSync(path.join(claude, 'CLAUDE.md'), fill(fs.readFileSync(T('claude', 'CLAUDE.md'), 'utf8')));
+fs.copyFileSync(T('claude', 'CLAUDE.md'), path.join(claude, 'CLAUDE.md'));
 fs.copyFileSync(T('layers', 'L1-workspace.CLAUDE.md'), path.join(dev, 'CLAUDE.md'));
 fs.copyFileSync(T('layers', 'L2-area.CLAUDE.md'), path.join(dev, 'sandbox', 'CLAUDE.md'));
 
 // Steps 4, 6, 7: settings, skills, agents.
-const settings = fill(fs.readFileSync(T('claude', 'settings.example.json'), 'utf8'));
-JSON.parse(settings);
-fs.writeFileSync(path.join(claude, 'settings.json'), settings);
+fs.copyFileSync(T('claude', 'settings.example.json'), path.join(claude, 'settings.json'));
 copy(T('claude', 'skills'), path.join(claude, 'skills'));
 copy(T('claude', 'agents'), path.join(claude, 'agents'));
-const leftover = [];
-for (const f of ['skills/wrap-up/SKILL.md', 'skills/agent-ops/SKILL.md']) {
-  const p = path.join(claude, f);
-  fs.writeFileSync(p, fill(fs.readFileSync(p, 'utf8')));
-  if (/<VAULT>|<DEV_ROOT>|<TOOLS_DIR>/.test(fs.readFileSync(p, 'utf8'))) leftover.push(f);
-}
-step('settings, skills and agents installed, placeholders replaced', !leftover.length, leftover.join(', '));
+
+// The setup check must fail while placeholders are unreplaced.
+const before = node([path.join(REPO, 'scripts', 'check-setup.mjs'), '--json']);
+let b7 = {};
+try { b7 = JSON.parse(before.stdout).find((r) => r.id === 'B7') || {}; } catch {}
+step('check-setup fails while placeholders are unreplaced', before.status !== 0 && b7.status === 'missing');
+
+const filled = node([path.join(REPO, 'scripts', 'fill-templates.mjs'), '--vault', vault, '--dev', dev, '--tools', tools, '--claude-dir', claude]);
+const leftover = ['CLAUDE.md', 'settings.json', 'skills/wrap-up/SKILL.md', 'skills/agent-ops/SKILL.md'].map((f) => path.join(claude, f))
+  .concat(path.join(vault, 'Core', 'Global-Rules.md'))
+  .filter((f) => /<VAULT>|<DEV_ROOT>|<TOOLS_DIR>/.test(fs.readFileSync(f, 'utf8')));
+step('fill-templates replaced every placeholder', filled.status === 0 && !leftover.length, leftover.map((f) => path.basename(f)).join(', '));
 
 // The hooks, exactly as settings.json calls them.
 const project = path.join(dev, 'sandbox', 'demo');
